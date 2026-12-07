@@ -14,6 +14,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Input\Input;
 
@@ -47,7 +48,7 @@ final class DisplayController extends BaseController
 	}
 
 	/**
-	 * Execute a task and process legacy AJAX calls after normal task routing.
+	 * Dispatch legacy AJAX calls before running regular component tasks.
 	 *
 	 * @param   string  $task  Task name.
 	 *
@@ -57,11 +58,9 @@ final class DisplayController extends BaseController
 	 */
 	public function execute($task)
 	{
-		$result = parent::execute($task);
-
 		$this->processAjaxRequest();
 
-		return $result;
+		return parent::execute($task);
 	}
 
 	/**
@@ -79,11 +78,6 @@ final class DisplayController extends BaseController
 		$this->loadCore();
 
 		$this->app->getDocument()->getWebAssetManager()->useScript('jquery');
-
-		if ($this->input->get('jtxf', '') !== '')
-		{
-			return $this;
-		}
 
 		$jcOption = $this->input->get('option', '');
 
@@ -286,14 +280,54 @@ final class DisplayController extends BaseController
 	 */
 	private function processAjaxRequest(): void
 	{
-		if (!isset($_REQUEST['jtxf']))
+		$action = $_REQUEST['jtxf'] ?? null;
+
+		if ($action === null)
 		{
 			return;
 		}
 
+		header('Cache-Control: no-store, private');
+
 		$this->loadCore();
 
 		require_once JPATH_ROOT . '/components/com_jcomments/jcomments.ajax.php';
+
+		$readActions = [
+			'JCommentsQuoteComment',
+			'JCommentsShowPage',
+			'JCommentsShowComment',
+			'JCommentsJump2email',
+			'JCommentsShowForm',
+			'JCommentsShowReportForm',
+		];
+		$isRead = in_array($action, $readActions, true);
+
+		if (!$isRead)
+		{
+			$isPost = $this->input->getMethod() === 'POST' && is_string($action)
+				&& ($_POST['jtxf'] ?? null) === $action;
+
+			if ($isPost && $action === 'JCommentsGetToken')
+			{
+				header('Content-Type: application/json; charset=utf-8');
+				header('X-Content-Type-Options: nosniff');
+				echo json_encode(['token' => Session::getFormToken()]);
+				$this->app->close();
+			}
+
+			if (!$isPost || ($_POST[Session::getFormToken()] ?? null) !== '1')
+			{
+				http_response_code(403);
+				header('Content-Type: application/json; charset=utf-8');
+				$response = new \JoomlaTuneAjaxResponse();
+				$response->addAlert(Text::_('JINVALID_TOKEN_NOTICE'));
+				echo $response->getOutput();
+				$this->app->close();
+			}
+		}
+
+		$args = ($isRead ? $_REQUEST : $_POST)['jtxa'] ?? [];
 
 		$jtx = new \JoomlaTuneAjax;
 		$jtx->setCharEncoding('utf-8');
@@ -312,7 +346,7 @@ final class DisplayController extends BaseController
 		$jtx->registerFunction(array('JCommentsShowReportForm', 'JCommentsAJAX', 'showReportForm'));
 		$jtx->registerFunction(array('JCommentsReportComment', 'JCommentsAJAX', 'reportComment'));
 		$jtx->registerFunction(array('JCommentsBanIP', 'JCommentsAJAX', 'BanIP'));
-		$jtx->processRequests();
+		$jtx->processRequests($action, is_array($args) ? array_values($args) : []);
 	}
 
 	/**

@@ -630,6 +630,11 @@ class JCommentsAJAX
 						return $response;
 					}
 
+					if (!$merged)
+					{
+						$acl->rememberGuestComment($comment);
+					}
+
 					// Store/update information about commented object
 					JCommentsObject::storeObjectInfo($comment->object_id, $comment->object_group, $comment->lang);
 
@@ -936,7 +941,7 @@ class JCommentsAJAX
 		{
 			$acl = JCommentsFactory::getACL();
 
-			if (!$acl->isLocked($comment))
+			if ($acl->canEdit($comment))
 			{
 				$comment->checkin();
 			}
@@ -1165,7 +1170,7 @@ class JCommentsAJAX
 
 		if ($config->get('template_view') == 'tree')
 		{
-			$html = JComments::getCommentsTree($objectID, $objectGroup, $page);
+			$html = JComments::getCommentsTree($objectID, $objectGroup);
 			$response->addCall('jcomments.updateTree', [$html, null]);
 		}
 		else

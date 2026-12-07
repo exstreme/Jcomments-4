@@ -931,13 +931,13 @@ JComments.prototype = {
 		}
 		return e;
 	},
-	ajax: function (func, args, formId) {
+	ajax: function (func, args, formId, protect) {
 		var response, prevURI = '';
 
 		try {
 			prevURI = jtajax.options.url;
 			jtajax.setup({ url: this.requestURI });
-			response = jtajax.call(func, args, 'post', formId);
+			response = jtajax.call(func, args, 'post', formId, protect);
 			jtajax.options.url = prevURI;
 		} catch (e) {
 			jtajax.options.url = prevURI;
@@ -1165,7 +1165,7 @@ JComments.prototype = {
 				this.busy.show();
 			}
 		}
-		return this.ajax(f, null, this.form_id);
+		return this.ajax(f, null, this.form_id, true);
 	},
 	saveCommentAsync: function () {
 		return new Promise((resolve, reject) => {
@@ -1183,9 +1183,12 @@ JComments.prototype = {
 		if (this.form == null) {
 			a = new Array(i, 1);
 		}
-		return this.ajax('JCommentsEditComment', a);
+		return this.ajax('JCommentsEditComment', a, null, true);
 	},
-	cancelEdit: function (i) {
+	cancelEdit: async function (i) {
+		if (!await this.ajax('JCommentsCancelComment', arguments, null, true)) {
+			return false;
+		}
 		if ((!this.cache[i]) || (this.cache[i] == '')) {
 			this.$('comment-body-' + i).innerHTML = this.cache[i];
 			this.cache[i] = '';
@@ -1199,7 +1202,7 @@ JComments.prototype = {
 			t.style.display = '';
 		}
 		this.$('comments-form-cancel').style.display = 'none';
-		return this.ajax('JCommentsCancelComment', arguments);
+		return true;
 	},
 	cancelReply: function () {
 		if (this.form) {
@@ -1221,11 +1224,11 @@ JComments.prototype = {
 			this.restoreForm();
 		}
 		this.busyComment(i);
-		return this.ajax('JCommentsPublishComment', arguments);
+		return this.ajax('JCommentsPublishComment', arguments, null, true);
 	},
 	deleteComment: function (i) {
 		this.busyComment(i);
-		return this.ajax('JCommentsDeleteComment', arguments);
+		return this.ajax('JCommentsDeleteComment', arguments, null, true);
 	},
 	jump2email: function (i) {
 		return this.ajax('JCommentsJump2email', arguments);
@@ -1293,13 +1296,18 @@ JComments.prototype = {
 			this.restoreForm(true);
 		}
 	},
-	voteComment: function (i) {
-		var v = this.$('comment-vote-holder-' + i);
+	voteComment: async function (i) {
+		var v = this.$('comment-vote-holder-' + i), previous;
 		if (v) {
+			previous = v.innerHTML;
 			v.innerHTML = '';
 			this.busy.start(v, null);
 		}
-		return this.ajax('JCommentsVoteComment', arguments);
+		var sent = await this.ajax('JCommentsVoteComment', arguments, null, true);
+		if (!sent && v) {
+			v.innerHTML = previous;
+		}
+		return sent;
 	},
 	updateVote: function (i, t) {
 		this.busy.stop();
@@ -1473,7 +1481,7 @@ JComments.prototype = {
 		return this.ajax('JCommentsShowReportForm', a);
 	},
 	saveReport: function () {
-		this.ajax('JCommentsReportComment', null, 'comments-report-form');
+		this.ajax('JCommentsReportComment', null, 'comments-report-form', true);
 
 		return true;
 	},
@@ -1492,7 +1500,7 @@ JComments.prototype = {
 		}
 	},
 	banIP: function (id) {
-		this.ajax('JCommentsBanIP', arguments)
+		this.ajax('JCommentsBanIP', arguments, null, true);
 	},
 	error: function (m, t, n) {
 		if (!t || t == '') {

@@ -14,6 +14,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Table\Table;
 use Joomla\CMS\Uri\Uri;
@@ -164,21 +165,22 @@ class JComments
 		}
 
 		$cacheEnabled = (bool) $app->get('caching');
-		$loadCachedComments = intval((int) $config->get('load_cached_comments', 0) && $commentsCount > 0);
+		$refreshComments = $cacheEnabled || PluginHelper::isEnabled('system', 'cache');
+		$loadCachedComments = (bool) $config->get('load_cached_comments', 0) && $commentsCount > 0;
 
-		if ($cacheEnabled)
+		if ($refreshComments)
 		{
 			$tmpl->addVar('tpl_index', 'comments-anticache', 1);
 		}
 
-		if (!$cacheEnabled || $loadCachedComments === 1)
+		if (!$cacheEnabled || $loadCachedComments)
 		{
 			if ($config->get('template_view') == 'tree')
 			{
 				$tmpl->addVar(
 					'tpl_index',
 					'comments-list',
-					$commentsCount > 0 ? self::getCommentsTree($objectID, $objectGroup) : ''
+					$commentsCount > 0 ? self::getCommentsTree($objectID, $objectGroup, !$refreshComments) : ''
 				);
 			}
 			else
@@ -186,12 +188,12 @@ class JComments
 				$tmpl->addVar(
 					'tpl_index',
 					'comments-list',
-					$commentsCount > 0 ? self::getCommentsList($objectID, $objectGroup) : ''
+					$commentsCount > 0 ? self::getCommentsList($objectID, $objectGroup, 0, !$refreshComments) : ''
 				);
 			}
 		}
 
-		$needScrollToComment = ($cacheEnabled || ((int) $config->get('comments_per_page') > 0)) && $commentsCount > 0;
+		$needScrollToComment = ($refreshComments || ((int) $config->get('comments_per_page') > 0)) && $commentsCount > 0;
 		$tmpl->addVar('tpl_index', 'comments-gotocomment', (int) $needScrollToComment);
 		$tmpl->addVar('tpl_index', 'comments-form', self::getCommentsForm($objectID, $objectGroup, $showForm));
 		$tmpl->addVar('tpl_index', 'comments-form-position', (int) $config->get('form_position'));
@@ -603,7 +605,7 @@ class JComments
 		return $tmpl->renderTemplate('tpl_report_form');
 	}
 
-	public static function getCommentsList($objectID, $objectGroup = 'com_content', $page = 0)
+	public static function getCommentsList($objectID, $objectGroup = 'com_content', $page = 0, bool $includeGuestOwnership = true)
 	{
 		$objectID        = (int) $objectID;
 		$objectGroup     = JCommentsSecurity::clearObjectGroup($objectGroup);
@@ -706,15 +708,15 @@ class JComments
 				self::prepareComment($row);
 
 				// Setup toolbar
-				if (!$acl->canModerate($row))
+				if (!$acl->canModerate($row, $includeGuestOwnership))
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 0);
 				}
 				else
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 1);
-					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row));
-					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row));
+					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row, $includeGuestOwnership));
+					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row, $includeGuestOwnership));
 					$tmpl->addVar('tpl_comment', 'button-publish', $acl->canPublish($row));
 					$tmpl->addVar('tpl_comment', 'button-ip', $acl->canViewIP($row));
 					$tmpl->addVar('tpl_comment', 'button-ban', $acl->canBan($row));
@@ -784,7 +786,7 @@ class JComments
 		return $tmpl->renderTemplate('tpl_list');
 	}
 
-	public static function getCommentsTree($objectID, $objectGroup = 'com_content')
+	public static function getCommentsTree($objectID, $objectGroup = 'com_content', bool $includeGuestOwnership = true)
 	{
 		$objectID    = (int) $objectID;
 		$objectGroup = JCommentsSecurity::clearObjectGroup($objectGroup);
@@ -856,15 +858,15 @@ class JComments
 				self::prepareComment($row);
 
 				// Setup toolbar
-				if (!$acl->canModerate($row))
+				if (!$acl->canModerate($row, $includeGuestOwnership))
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 0);
 				}
 				else
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 1);
-					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row));
-					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row));
+					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row, $includeGuestOwnership));
+					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row, $includeGuestOwnership));
 					$tmpl->addVar('tpl_comment', 'button-publish', $acl->canPublish($row));
 					$tmpl->addVar('tpl_comment', 'button-ip', $acl->canViewIP($row));
 					$tmpl->addVar('tpl_comment', 'button-ban', $acl->canBan($row));
