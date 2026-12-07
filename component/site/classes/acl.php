@@ -325,17 +325,43 @@ class JCommentsACL
 		}
 	}
 
-	public function canDelete($object)
+	public function rememberGuestComment($object): void
+	{
+		if ((int) $this->userID === 0 && (int) $object->userid === 0 && (int) $object->id > 0)
+		{
+			Factory::getApplication()->getSession()->set($this->guestCommentSessionKey($object), true);
+		}
+	}
+
+	private function guestCommentSessionKey($object): string
+	{
+		return 'com_jcomments.guest_comment.' . (int) $object->id;
+	}
+
+	private function isCommentOwner($object, bool $includeGuestOwnership): bool
+	{
+		$authorId = (int) $object->userid;
+
+		if ((int) $this->userID > 0)
+		{
+			return $authorId === (int) $this->userID;
+		}
+
+		return $includeGuestOwnership && $authorId === 0 && (int) $object->id > 0
+			&& Factory::getApplication()->getSession()->get($this->guestCommentSessionKey($object), false) === true;
+	}
+
+	public function canDelete($object, bool $includeGuestOwnership = true)
 	{
 		return (($this->canDelete || ($this->canDeleteForMyObject && $this->isObjectOwner($object))
-				|| ($this->canDeleteOwn && ($object->userid == $this->userID)))
+				|| ($this->canDeleteOwn && $this->isCommentOwner($object, $includeGuestOwnership)))
 			&& (!$this->isLocked($object)) && (!$this->isDeleted($object) || $this->deleteMode == 0)) ? 1 : 0;
 	}
 
-	public function canEdit($object)
+	public function canEdit($object, bool $includeGuestOwnership = true)
 	{
 		return (($this->canEdit || ($this->canEditForMyObject && $this->isObjectOwner($object))
-				|| ($this->canEditOwn && ($object->userid == $this->userID)))
+				|| ($this->canEditOwn && $this->isCommentOwner($object, $includeGuestOwnership)))
 			&& (!$this->isLocked($object)) && (!$this->isDeleted($object))) ? 1 : 0;
 	}
 
@@ -415,9 +441,10 @@ class JCommentsACL
 		}
 	}
 
-	public function canModerate($object)
+	public function canModerate($object, bool $includeGuestOwnership = true)
 	{
-		return ($this->canEdit($object) || $this->canDelete($object) || $this->canPublish($object)
+		return ($this->canEdit($object, $includeGuestOwnership) || $this->canDelete($object, $includeGuestOwnership)
+				|| $this->canPublish($object)
 				|| $this->canViewIP($object) || $this->canBan($object)) && (!$this->isDeleted($object) || $this->deleteMode == 0);
 	}
 

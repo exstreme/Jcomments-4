@@ -15,7 +15,9 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\Table\Table;
 use Joomla\CMS\Uri\Uri;
 use Joomla\String\StringHelper;
@@ -39,6 +41,67 @@ $task = $app->input->get('task', '');
 
 // TODO Must be placed in main component view class.
 \Joomla\CMS\HTML\HTMLHelper::_('jquery.framework');
+
+if (isset($_REQUEST['jtxf']))
+{
+	$action = $_REQUEST['jtxf'];
+	$readActions = [
+		'JCommentsQuoteComment',
+		'JCommentsShowPage',
+		'JCommentsShowComment',
+		'JCommentsJump2email',
+		'JCommentsShowForm',
+		'JCommentsShowReportForm',
+	];
+	$isRead = in_array($action, $readActions, true);
+
+	header('Cache-Control: no-store, private');
+
+	if (!$isRead)
+	{
+		$isPost = $app->input->getMethod() === 'POST' && is_string($action)
+			&& ($_POST['jtxf'] ?? null) === $action;
+
+		if ($isPost && $action === 'JCommentsGetToken')
+		{
+			header('Content-Type: application/json; charset=utf-8');
+			header('X-Content-Type-Options: nosniff');
+			echo json_encode(['token' => Session::getFormToken()]);
+			$app->close();
+		}
+
+		if (!$isPost || ($_POST[Session::getFormToken()] ?? null) !== '1')
+		{
+			http_response_code(403);
+			header('Content-Type: application/json; charset=utf-8');
+			echo json_encode(['message' => Text::_('JINVALID_TOKEN_NOTICE')]);
+			$app->close();
+		}
+	}
+
+	$args = ($isRead ? $_REQUEST : $_POST)['jtxa'] ?? [];
+
+	require_once JPATH_ROOT . '/components/com_jcomments/jcomments.ajax.php';
+
+	$jtx = new JoomlaTuneAjax;
+	$jtx->setCharEncoding('utf-8');
+	$jtx->registerFunction(array('JCommentsAddComment', 'JCommentsAJAX', 'addComment'));
+	$jtx->registerFunction(array('JCommentsDeleteComment', 'JCommentsAJAX', 'deleteComment'));
+	$jtx->registerFunction(array('JCommentsEditComment', 'JCommentsAJAX', 'editComment'));
+	$jtx->registerFunction(array('JCommentsCancelComment', 'JCommentsAJAX', 'cancelComment'));
+	$jtx->registerFunction(array('JCommentsSaveComment', 'JCommentsAJAX', 'saveComment'));
+	$jtx->registerFunction(array('JCommentsPublishComment', 'JCommentsAJAX', 'publishComment'));
+	$jtx->registerFunction(array('JCommentsQuoteComment', 'JCommentsAJAX', 'quoteComment'));
+	$jtx->registerFunction(array('JCommentsShowPage', 'JCommentsAJAX', 'showPage'));
+	$jtx->registerFunction(array('JCommentsShowComment', 'JCommentsAJAX', 'showComment'));
+	$jtx->registerFunction(array('JCommentsJump2email', 'JCommentsAJAX', 'jump2email'));
+	$jtx->registerFunction(array('JCommentsShowForm', 'JCommentsAJAX', 'showForm'));
+	$jtx->registerFunction(array('JCommentsVoteComment', 'JCommentsAJAX', 'voteComment'));
+	$jtx->registerFunction(array('JCommentsShowReportForm', 'JCommentsAJAX', 'showReportForm'));
+	$jtx->registerFunction(array('JCommentsReportComment', 'JCommentsAJAX', 'reportComment'));
+	$jtx->registerFunction(array('JCommentsBanIP', 'JCommentsAJAX', 'BanIP'));
+	$jtx->processRequests($action, is_array($args) ? array_values($args) : []);
+}
 
 switch ($task)
 {
@@ -158,30 +221,6 @@ switch ($task)
 		}
 
 		break;
-}
-
-if (isset($_REQUEST['jtxf']))
-{
-	require_once JPATH_ROOT . '/components/com_jcomments/jcomments.ajax.php';
-
-	$jtx = new JoomlaTuneAjax;
-	$jtx->setCharEncoding('utf-8');
-	$jtx->registerFunction(array('JCommentsAddComment', 'JCommentsAJAX', 'addComment'));
-	$jtx->registerFunction(array('JCommentsDeleteComment', 'JCommentsAJAX', 'deleteComment'));
-	$jtx->registerFunction(array('JCommentsEditComment', 'JCommentsAJAX', 'editComment'));
-	$jtx->registerFunction(array('JCommentsCancelComment', 'JCommentsAJAX', 'cancelComment'));
-	$jtx->registerFunction(array('JCommentsSaveComment', 'JCommentsAJAX', 'saveComment'));
-	$jtx->registerFunction(array('JCommentsPublishComment', 'JCommentsAJAX', 'publishComment'));
-	$jtx->registerFunction(array('JCommentsQuoteComment', 'JCommentsAJAX', 'quoteComment'));
-	$jtx->registerFunction(array('JCommentsShowPage', 'JCommentsAJAX', 'showPage'));
-	$jtx->registerFunction(array('JCommentsShowComment', 'JCommentsAJAX', 'showComment'));
-	$jtx->registerFunction(array('JCommentsJump2email', 'JCommentsAJAX', 'jump2email'));
-	$jtx->registerFunction(array('JCommentsShowForm', 'JCommentsAJAX', 'showForm'));
-	$jtx->registerFunction(array('JCommentsVoteComment', 'JCommentsAJAX', 'voteComment'));
-	$jtx->registerFunction(array('JCommentsShowReportForm', 'JCommentsAJAX', 'showReportForm'));
-	$jtx->registerFunction(array('JCommentsReportComment', 'JCommentsAJAX', 'reportComment'));
-	$jtx->registerFunction(array('JCommentsBanIP', 'JCommentsAJAX', 'BanIP'));
-	$jtx->processRequests();
 }
 
 /**
@@ -322,21 +361,22 @@ class JComments
 		}
 
 		$cacheEnabled = (bool) $app->get('caching');
-		$loadCachedComments = intval((int) $config->get('load_cached_comments', 0) && $commentsCount > 0);
+		$refreshComments = $cacheEnabled || PluginHelper::isEnabled('system', 'cache');
+		$loadCachedComments = (bool) $config->get('load_cached_comments', 0) && $commentsCount > 0;
 
-		if ($cacheEnabled)
+		if ($refreshComments)
 		{
 			$tmpl->addVar('tpl_index', 'comments-anticache', 1);
 		}
 
-		if (!$cacheEnabled || $loadCachedComments === 1)
+		if (!$cacheEnabled || $loadCachedComments)
 		{
 			if ($config->get('template_view') == 'tree')
 			{
 				$tmpl->addVar(
 					'tpl_index',
 					'comments-list',
-					$commentsCount > 0 ? self::getCommentsTree($objectID, $objectGroup) : ''
+					$commentsCount > 0 ? self::getCommentsTree($objectID, $objectGroup, !$refreshComments) : ''
 				);
 			}
 			else
@@ -344,12 +384,12 @@ class JComments
 				$tmpl->addVar(
 					'tpl_index',
 					'comments-list',
-					$commentsCount > 0 ? self::getCommentsList($objectID, $objectGroup) : ''
+					$commentsCount > 0 ? self::getCommentsList($objectID, $objectGroup, 0, !$refreshComments) : ''
 				);
 			}
 		}
 
-		$needScrollToComment = ($cacheEnabled || ((int) $config->get('comments_per_page') > 0)) && $commentsCount > 0;
+		$needScrollToComment = ($refreshComments || ((int) $config->get('comments_per_page') > 0)) && $commentsCount > 0;
 		$tmpl->addVar('tpl_index', 'comments-gotocomment', (int) $needScrollToComment);
 		$tmpl->addVar('tpl_index', 'comments-form', self::getCommentsForm($objectID, $objectGroup, $showForm));
 		$tmpl->addVar('tpl_index', 'comments-form-position', (int) $config->get('form_position'));
@@ -761,7 +801,7 @@ class JComments
 		return $tmpl->renderTemplate('tpl_report_form');
 	}
 
-	public static function getCommentsList($objectID, $objectGroup = 'com_content', $page = 0)
+	public static function getCommentsList($objectID, $objectGroup = 'com_content', $page = 0, bool $includeGuestOwnership = true)
 	{
 		$objectID        = (int) $objectID;
 		$objectGroup     = JCommentsSecurity::clearObjectGroup($objectGroup);
@@ -864,15 +904,15 @@ class JComments
 				self::prepareComment($row);
 
 				// Setup toolbar
-				if (!$acl->canModerate($row))
+				if (!$acl->canModerate($row, $includeGuestOwnership))
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 0);
 				}
 				else
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 1);
-					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row));
-					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row));
+					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row, $includeGuestOwnership));
+					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row, $includeGuestOwnership));
 					$tmpl->addVar('tpl_comment', 'button-publish', $acl->canPublish($row));
 					$tmpl->addVar('tpl_comment', 'button-ip', $acl->canViewIP($row));
 					$tmpl->addVar('tpl_comment', 'button-ban', $acl->canBan($row));
@@ -942,7 +982,7 @@ class JComments
 		return $tmpl->renderTemplate('tpl_list');
 	}
 
-	public static function getCommentsTree($objectID, $objectGroup = 'com_content')
+	public static function getCommentsTree($objectID, $objectGroup = 'com_content', bool $includeGuestOwnership = true)
 	{
 		$objectID    = (int) $objectID;
 		$objectGroup = JCommentsSecurity::clearObjectGroup($objectGroup);
@@ -1014,15 +1054,15 @@ class JComments
 				self::prepareComment($row);
 
 				// Setup toolbar
-				if (!$acl->canModerate($row))
+				if (!$acl->canModerate($row, $includeGuestOwnership))
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 0);
 				}
 				else
 				{
 					$tmpl->addVar('tpl_comment', 'comments-panel-visible', 1);
-					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row));
-					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row));
+					$tmpl->addVar('tpl_comment', 'button-edit', $acl->canEdit($row, $includeGuestOwnership));
+					$tmpl->addVar('tpl_comment', 'button-delete', $acl->canDelete($row, $includeGuestOwnership));
 					$tmpl->addVar('tpl_comment', 'button-publish', $acl->canPublish($row));
 					$tmpl->addVar('tpl_comment', 'button-ip', $acl->canViewIP($row));
 					$tmpl->addVar('tpl_comment', 'button-ban', $acl->canBan($row));

@@ -205,10 +205,10 @@ if (!defined ('JOOMLATUNE_AJAX'))
 			return $mReturn;
 		}
 
-		function processRequests()
+		function processRequests($sFunctionName = null, $aArgs = null)
 		{
-			$sFunctionName = $_REQUEST["jtxf"];
-			$aArgs = isset($_REQUEST["jtxa"]) ? $_REQUEST["jtxa"] : array();
+			$sFunctionName = $sFunctionName ?? $_REQUEST["jtxf"];
+			$aArgs = $aArgs ?? ($_REQUEST["jtxa"] ?? array());
 
 			if (!array_key_exists($sFunctionName, $this->aFunctions)) {
 				$oResponse = new JoomlaTuneAjaxResponse();
