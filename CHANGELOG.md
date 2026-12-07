@@ -1,3 +1,6 @@
+###### 4.0.37
+- Included the missing Finder plugin in the installation package so Joomla can complete the update.
+
 ###### 4.0.36
 - Fixed unsafe URL schemes in BBCode comment links.
 - Restricted guest comment editing and deletion to the session that posted the comment, subject to Joomla permissions.
