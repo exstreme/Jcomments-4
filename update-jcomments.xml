@@ -5,10 +5,10 @@
 		<description>JComments lets your users comment on content items</description>
 		<element>com_jcomments</element>
 		<type>component</type>
-		<version>4.0.36</version>
+		<version>4.0.37</version>
 		<infourl title="JComments">https://github.com/exstreme/Jcomments-4</infourl>
 		<downloads>
-			<downloadurl type="full" format="zip">https://github.com/exstreme/Jcomments-4/releases/download/v4.0.36/pkg_jcomments_4.0.36.zip</downloadurl>
+			<downloadurl type="full" format="zip">https://github.com/exstreme/Jcomments-4/releases/download/v4.0.37/pkg_jcomments_4.0.37.zip</downloadurl>
 		</downloads>
 		<tags>
 			<tag>Stable</tag>
@@ -16,10 +16,10 @@
 		<maintainer>exstreme and Globulopolis</maintainer>
 		<maintainerurl>https://github.com/exstreme/Jcomments-4</maintainerurl>
 		<php_minimum>7.2.0</php_minimum>
-		<supported_databases mysql="5.6.0" mariadb="10.0" />
-		<sha256>c243c925f2fa240c64c41567f796c3795a1b65f30865a4b93a5b4d31d7e393d2</sha256>
-		<sha384>c4605cb89cfdf065d8946fb1f61b96f1aeb5b1804e5ba8c8f7af75b72f02cc21c9dd4c25174f6318682a78b770011b20</sha384>
-		<sha512>bf8942f231fc907bb9a418b7e65f78e14823f1b0632ad1a6f06fdcea868f24fd6f4c01935ae9f30855c2cc3d2662734f7c867b70759145584747b053bc5954fd</sha512>
+		<supported_databases mysql="5.6.0" mariadb="10.0"/>
+		<sha256>7ec261f8c870d4dcdb2ce06c7d770c715cbea0e0b264ea310ecc1984db7e7cfe</sha256>
+		<sha384>e757aa68db1221056fbf5bdb0550eeda7c4b8f260f3643122ecea7b75e5fffadc58384ef7775d5ee7842c9497d8e7960</sha384>
+		<sha512>3ff28f51e25ace37fd5d92802a1f18162d98cf09fe431c3cc033a29bd8119ed7081c7ee485e5d2cc27584dd8a163b2ec51c6f659a2ad10a9b5b6751ea7643168</sha512>
 		<targetplatform name="joomla" version="[45].[0123456789]|10"/>
 	</update>				
 </updates>

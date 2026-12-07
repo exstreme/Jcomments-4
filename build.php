@@ -17,14 +17,15 @@ class PkgBuilder
 	 * @since 0.1
 	 */
 	private $componentFolders = array(
-		'com_jcomments/packages/com_jcomments.zip'               => 'component',
-		'com_jcomments/packages/plg_content_jcomments.zip'       => 'plugins/content',
-		'com_jcomments/packages/plg_jcommentslock_jcomments.zip' => 'plugins/editors-xtd/jcommentslock',
-		'com_jcomments/packages/plg_jcommentsoff_jcomments.zip'  => 'plugins/editors-xtd/jcommentsoff',
-		'com_jcomments/packages/plg_jcommentson_jcomments.zip'   => 'plugins/editors-xtd/jcommentson',
-		'com_jcomments/packages/plg_quickicon_jcomments.zip'     => 'plugins/quickicon',
-		'com_jcomments/packages/plg_system_jcomments.zip'        => 'plugins/system',
-		'com_jcomments/packages/plg_user_jcomments.zip'          => 'plugins/user'
+		'com_jcomments.zip'               => 'component',
+		'plg_content_jcomments.zip'       => 'plugins/content',
+		'plg_jcommentslock_jcomments.zip' => 'plugins/editors-xtd/jcommentslock',
+		'plg_jcommentsoff_jcomments.zip'  => 'plugins/editors-xtd/jcommentsoff',
+		'plg_jcommentson_jcomments.zip'   => 'plugins/editors-xtd/jcommentson',
+		'plg_finder_jcomments.zip'        => 'plugins/finder',
+		'plg_quickicon_jcomments.zip'     => 'plugins/quickicon',
+		'plg_system_jcomments.zip'        => 'plugins/system',
+		'plg_user_jcomments.zip'          => 'plugins/user'
 	);
 
 	/**
@@ -165,16 +166,25 @@ class PkgBuilder
 		$dstFolder = dirname($dstPath);
 		$result    = true;
 
+		if ($srcPath === false || !is_dir($srcPath))
+		{
+			return false;
+		}
+
 		if (!is_dir($dstFolder))
 		{
 			if (!mkdir($dstFolder, 0777, true))
 			{
-				die('Cannot create destination directory.');
+				return false;
 			}
 		}
 
 		$zip = new ZipArchive;
-		$zip->open($dstPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+		if ($zip->open($dstPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true)
+		{
+			return false;
+		}
 
 		$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($srcPath), RecursiveIteratorIterator::LEAVES_ONLY);
 
@@ -193,9 +203,7 @@ class PkgBuilder
 			}
 		}
 
-		$zip->close();
-
-		return $result;
+		return $zip->close() && $result && is_file($dstPath);
 	}
 
 	/**
@@ -208,64 +216,82 @@ class PkgBuilder
 	 */
 	private function makePackage()
 	{
-		// Get the component version
 		$componentManifest = $this->loadXmlFile(__DIR__ . '/component/jcomments.xml');
+		$packageManifest   = $this->loadXmlFile(__DIR__ . '/build/pkg_jcomments.xml');
 
-		if ($componentManifest === false)
+		if ($componentManifest === false || $packageManifest === false)
 		{
-			die(0);
-		}
-
-		$dst = __DIR__ . '/';
-
-		foreach ($this->componentFolders as $dst => $src)
-		{
-			if ($this->zipFolder(__DIR__ . '/' . $src, __DIR__ . '/' . $dst))
-			{
-				echo __DIR__ . '/' . $dst . ' created.' . "\n";
-			}
-			else
-			{
-				echo __DIR__ . '/' . $dst . ' file error.' . "\n";
-			}
-
-			$dst = dirname(__DIR__ . '/' . $dst);
-		}
-
-		// Load package manifest and fix version from component manifest
-		$packageManifest = $this->loadXmlFile(__DIR__ . '/build/pkg_jcomments.xml');
-
-		if ($packageManifest === false)
-		{
-			die(0);
+			throw new RuntimeException('Cannot read the component or package manifest.');
 		}
 
 		$packageManifest->version = $componentManifest->version;
-		$packageManifest->asXML(__DIR__ . '/build/pkg_jcomments.xml');
+		$archiveName = 'pkg_jcomments_' . $componentManifest->version . '.zip';
+		$dstFilepath = __DIR__ . '/' . $archiveName;
+		$stagingDirectory = __DIR__ . '/.jcomments-package-' . bin2hex(random_bytes(6));
 
-		copy(__DIR__ . '/build/pkg_jcomments.php', dirname($dst) . '/pkg_jcomments.php');
-		copy(__DIR__ . '/build/pkg_jcomments.xml', dirname($dst) . '/pkg_jcomments.xml');
-
-		$dstFilepath = __DIR__ . '/pkg_jcomments_' . $componentManifest->version . '.zip';
-
-		if ($this->zipFolder(dirname($dst), $dstFilepath))
+		if (!mkdir($stagingDirectory, 0777))
 		{
-			echo 'Component package created at ' . $dstFilepath . "\n";
+			throw new RuntimeException('Cannot create the package staging directory.');
 		}
 
-		// Remove temp folder
-		foreach (glob($dst . '/*.*', GLOB_NOCHECK) as $file)
-		{
-			$parentDir = dirname($file, 2);
-			@unlink($file);
-			@rmdir(dirname($file));
+		$packageDirectory = $stagingDirectory . '/package';
+		$archivesDirectory = $packageDirectory . '/' . $packageManifest->files['folder'];
+		$stagedArchive = $stagingDirectory . '/' . $archiveName;
+		$manifestPath = $packageDirectory . '/pkg_jcomments.xml';
+		$scriptPath = $packageDirectory . '/pkg_jcomments.php';
+		$stagedFiles = [$stagedArchive, $manifestPath, $scriptPath];
 
-			foreach (glob($parentDir . '/*.*', GLOB_NOCHECK) as $_file)
+		try
+		{
+			foreach ($packageManifest->files->file as $file)
 			{
-				@unlink($_file);
-				@rmdir(dirname($_file));
+				$archive = (string) $file;
+				$source = $this->componentFolders[$archive] ?? null;
+
+				if ($source === null)
+				{
+					throw new RuntimeException('No package source configured for ' . $archive . '.');
+				}
+
+				$archivePath = $archivesDirectory . '/' . $archive;
+				$stagedFiles[] = $archivePath;
+
+				if (!$this->zipFolder(__DIR__ . '/' . $source, $archivePath))
+				{
+					throw new RuntimeException('Cannot build required package archive ' . $archive . '.');
+				}
+			}
+
+			if (!$packageManifest->asXML($manifestPath) || !copy(__DIR__ . '/build/pkg_jcomments.php', $scriptPath))
+			{
+				throw new RuntimeException('Cannot write the package manifest or installer script.');
+			}
+
+			if (!$this->zipFolder($packageDirectory, $stagedArchive) || !rename($stagedArchive, $dstFilepath))
+			{
+				throw new RuntimeException('Cannot create ' . $archiveName . '.');
 			}
 		}
+		finally
+		{
+			foreach ($stagedFiles as $file)
+			{
+				if (is_file($file))
+				{
+					unlink($file);
+				}
+			}
+
+			foreach ([$archivesDirectory, $packageDirectory, $stagingDirectory] as $directory)
+			{
+				if (is_dir($directory))
+				{
+					rmdir($directory);
+				}
+			}
+		}
+
+		echo 'Component package created at ' . $dstFilepath . "\n";
 
 		// Calculate sha hash
 		$sha256 = hash_file('sha256', $dstFilepath);
@@ -277,7 +303,7 @@ class PkgBuilder
 			$sha = 'sha256: ' . $sha256 . "\n";
 			$sha .= 'sha384: ' . $sha384 . "\n";
 			$sha .= 'sha512: ' . $sha512 . "\n";
-			file_put_contents(dirname($dst, 2) . '/' . basename($dstFilepath) . '.sha', $sha);
+			file_put_contents($dstFilepath . '.sha', $sha);
 		}
 
 		if ($this->updateXML)
@@ -286,7 +312,7 @@ class PkgBuilder
 
 			if ($updateXML === false)
 			{
-				die(0);
+				throw new RuntimeException('Cannot read update-jcomments.xml.');
 			}
 
 			$updateXML->update->version = $componentManifest->version;
@@ -294,7 +320,10 @@ class PkgBuilder
 			$updateXML->update->sha384  = $sha384;
 			$updateXML->update->sha512  = $sha512;
 			$updateXML->update->downloads->downloadurl = str_replace('{version}', $componentManifest->version, $this->dlURL['package']);
-			$updateXML->asXML(__DIR__ . '/update-jcomments.xml');
+			if (!$updateXML->asXML(__DIR__ . '/update-jcomments.xml'))
+			{
+				throw new RuntimeException('Cannot write update-jcomments.xml.');
+			}
 
 			echo 'update-jcomments.xml have a new ' . $componentManifest->version . ' version.' . "\n";
 		}
