@@ -92,7 +92,59 @@ function jtAJAX()
 		return true;
 	};
 
-	this.call = function(sFunction, aArgs, sType, sForm)
+	this.postProtected = async function(requestUrl, data)
+	{
+		this.startLoading();
+		let tokenRequest;
+
+		try {
+			const url = new URL(requestUrl.replace(/&amp;/g, '&'), document.baseURI);
+			const post = (body) => fetch(url, {
+				method: 'POST',
+				mode: 'same-origin',
+				credentials: 'same-origin',
+				redirect: 'error',
+				cache: 'no-store',
+				headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+				body: body
+			});
+
+			if (!this.tokenRequest) {
+				this.tokenRequest = post('jtxf=JCommentsGetToken').then(async (response) => {
+					if (!response.ok) throw new Error('Unable to get the comment request token');
+					const {token} = await response.json();
+					if (typeof token !== 'string' || !/^[a-f0-9]{32}$/i.test(token)) {
+						throw new Error('Invalid comment request token');
+					}
+					return token;
+				});
+			}
+
+			tokenRequest = this.tokenRequest;
+			const response = await post(data + '&' + this.encode(await tokenRequest) + '=1');
+
+			if (response.status === 403) {
+				if (this.tokenRequest === tokenRequest) this.tokenRequest = null;
+				if (!this.processResponse(await response.text())) throw new Error('Comment request rejected');
+				return false;
+			}
+
+			if (!response.ok || !this.processResponse(await response.text())) {
+				throw new Error('Comment request failed');
+			}
+
+			return true;
+		} catch (error) {
+			if (this.tokenRequest === tokenRequest) this.tokenRequest = null;
+			this.error(error.message);
+			alert('The comment request failed. Please try again.');
+			return false;
+		} finally {
+			this.finishLoading();
+		}
+	};
+
+	this.call = function(sFunction, aArgs, sType, sForm, protect)
 	{
 		var params = 'jtxf=' + this.encode(sFunction);
 		if (aArgs) {
@@ -102,6 +154,8 @@ function jtAJAX()
 		} else if (sForm) {
 			params += '&' + this.form2query(sForm);
 		}
+
+		if (protect) return this.postProtected(this.options.url, params);
 
 		this.ajax({type: sType, data: params});
 		return true;

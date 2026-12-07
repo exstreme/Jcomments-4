@@ -292,34 +292,6 @@ class JCommentsBBCode
 		$patterns[]     = '/\[sub\](.*?)\[\/sub\]/iu';
 		$replacements[] = '<sub>\\1</sub>';
 
-		// URL (local)
-		$liveSite = Uri::base();
-
-		$patterns[]     = '#\[url\](' . preg_quote($liveSite, '#') . '[^\s<\"\']*?)\[\/url\]#iu';
-		$replacements[] = '<a href="\\1" target="_blank">\\1</a>';
-
-		$patterns[]     = '#\[url=(' . preg_quote($liveSite, '#') . '[^\s<\"\'\]]*?)\](.*?)\[\/url\]#iu';
-		$replacements[] = '<a href="\\1" target="_blank">\\2</a>';
-
-		$patterns[]     = '/\[url=(\#|\/)([^\s<\"\'\]]*?)\](.*?)\[\/url\]/iu';
-		$replacements[] = '<a href="\\1\\2" target="_blank">\\3</a>';
-
-		// URL (external)
-		$patterns[]     = '#\[url\](http:\/\/)?([^\s<\"\']*?)\[\/url\]#iu';
-		$replacements[] = '<a href="http://\\2" rel="external nofollow" target="_blank">\\2</a>';
-
-		$patterns[]     = '#\[url\](https:\/\/)?([^\s<\"\']*?)\[\/url\]#iu';
-		$replacements[] = '<a href="https://\\2" rel="external nofollow" target="_blank">\\2</a>';
-
-		$patterns[]     = '/\[url=([a-z]*\:\/\/)([^\s<\"\'\]]*?)\](.*?)\[\/url\]/iu';
-		$replacements[] = '<a href="\\1\\2" rel="external nofollow" target="_blank">\\3</a>';
-
-		$patterns[]     = '/\[url=([^\s<\"\'\]]*?)\](.*?)\[\/url\]/iu';
-		$replacements[] = '<a href="https://\\1" rel="external nofollow" target="_blank">\\2</a>';
-
-		$patterns[]     = '#\[url\](.*?)\[\/url\]#iu';
-		$replacements[] = '\\1';
-
 		// EMAIL
 		$patterns[]     = '#\[email\]([^\s\<\>\(\)\"\'\[\]]*?)\[\/email\]#iu';
 		$replacements[] = '\\1';
@@ -365,6 +337,14 @@ class JCommentsBBCode
 
 		$str = preg_replace_callback($codePattern, 'jcommentsProcessCode', $str);
 		$str = preg_replace($patterns, $replacements, $str);
+		$str = preg_replace_callback(
+			'~\[url(?:=([^\]\r\n]*))?\](.*?)\[/url\]~iu',
+			[$this, 'renderLink'],
+			$str,
+			-1,
+			$count,
+			PREG_UNMATCHED_AS_NULL
+		);
 
 		// QUOTE
 		// Extended quote with authors name
@@ -424,6 +404,43 @@ class JCommentsBBCode
 		ob_end_clean();
 
 		return $str;
+	}
+
+	private function renderLink(array $matches): string
+	{
+		$label = $matches[2];
+		$url = html_entity_decode($matches[1] ?? $label, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+		if ($url === '' || preg_match('~[\x00-\x20\x7f<>"\']~', $url) || str_contains($url, '\\'))
+		{
+			return $label;
+		}
+
+		$isLocal = $url[0] === '#' || ($url[0] === '/' && !str_starts_with($url, '//'));
+
+		if (!$isLocal)
+		{
+			if (preg_match('~^(?:[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+\.?|localhost)(?::[0-9]+)?(?:[/?#]|$)~iu', $url)
+				|| preg_match('~^[\p{L}\p{N}-]+(?:[/?#]|$)~u', $url))
+			{
+				$url = 'https://' . $url;
+			}
+
+			if (!preg_match('~^https?://~i', $url) || !parse_url($url, PHP_URL_HOST))
+			{
+				return $label;
+			}
+
+			$liveSite = Uri::base();
+			$isLocal = $liveSite !== '' && stripos($url, $liveSite) === 0;
+		}
+
+		$href = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		// Keep BBCode and email processing in the surrounding comment out of the attribute.
+		$href = strtr($href, ['[' => '&#91;', ']' => '&#93;', '@' => '&#64;']);
+		$rel = $isLocal ? '' : ' rel="external nofollow"';
+
+		return '<a href="' . $href . '"' . $rel . ' target="_blank">' . $label . '</a>';
 	}
 
 	public function removeQuotes($text)

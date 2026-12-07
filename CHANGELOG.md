@@ -1,3 +1,9 @@
+###### 5.0.7
+- Fixed unsafe URL schemes in BBCode comment links.
+- Restricted guest comment editing and deletion to the session that posted the comment, subject to Joomla permissions.
+- Required a Joomla CSRF token for AJAX requests that change comment state.
+- Added a private security reporting contact.
+
 ###### 4.0.34
 - \+ Added finder plugin
 - \+ Added Cloudflare Turnstile CAPTCHA
