@@ -22,14 +22,49 @@ use Joomla\CMS\Uri\Uri;
  */
 class JCommentsSystem
 {
+	/**
+	 * Get the installed component version from its manifest.
+	 *
+	 * @return  string  Version number or empty string if the manifest cannot be read.
+	 *
+	 * @since   5.0.8
+	 */
+	public static function getVersion(): string
+	{
+		static $version = null;
+
+		if ($version === null)
+		{
+			$file     = JPATH_ADMINISTRATOR . '/components/com_jcomments/jcomments.xml';
+			$manifest = is_file($file) ? simplexml_load_file($file) : false;
+			$version  = $manifest === false ? '' : trim((string) $manifest->version);
+		}
+
+		return $version;
+	}
+
+	/**
+	 * Get the query string which makes browsers and CDNs reload scripts after an update.
+	 *
+	 * @return  string
+	 *
+	 * @since   5.0.8
+	 */
+	private static function getVersionQuery(): string
+	{
+		$version = self::getVersion();
+
+		return $version === '' ? '' : '?v=' . rawurlencode($version);
+	}
+
 	public static function getCoreJS()
 	{
-		return Uri::root(true) . '/media/com_jcomments/js/jcomments-v4.0.js?v=5.0.7';
+		return Uri::root(true) . '/media/com_jcomments/js/jcomments-v4.0.js' . self::getVersionQuery();
 	}
 
 	public static function getAjaxJS()
 	{
-		return Uri::root(true) . '/components/com_jcomments/libraries/joomlatune/ajax.js?v=5.0.7';
+		return Uri::root(true) . '/components/com_jcomments/libraries/joomlatune/ajax.js' . self::getVersionQuery();
 	}
 
 	public static function getCSS($isRTL = false, $template = '')

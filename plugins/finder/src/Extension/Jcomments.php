@@ -22,8 +22,6 @@ use Joomla\Component\Finder\Administrator\Indexer\Adapter;
 use Joomla\Component\Finder\Administrator\Indexer\Helper;
 use Joomla\Component\Finder\Administrator\Indexer\Indexer;
 use Joomla\Component\Finder\Administrator\Indexer\Result;
-use Joomla\Component\Jcomments\Site\Controller\CommentsController;
-use Joomla\Component\Jcomments\Site\Library\Jcomments\JcommentsFactory;
 use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\DatabaseQuery;
 use Joomla\Event\SubscriberInterface;
@@ -268,16 +266,10 @@ final class Jcomments extends Adapter implements SubscriberInterface
 
 		$item->context = 'com_jcomments.comment';
 
-		// Remove all bbcode tags. NOTE! In HTML mode tags will strip by finder.
-		if (ComponentHelper::getParams('com_jcomments')->get('editor_format') == 'bbcode')
-		{
-			$bbcode = JcommentsFactory::getBbcode();
-			$item->summary = $bbcode->filter($item->summary, true);
-			$item->summary = $bbcode->filterCustom($item->summary, true);
-		}
+		$item->summary = $this->getPlainText((string) $item->summary);
 
-        $item->url   = $this->getUrl($item->id, $this->extension, $this->layout);
-        $item->route = $this->getCommentRoute($item);
+		$item->url   = $this->getUrl($item->id, $this->extension, $this->layout);
+		$item->route = $this->getCommentRoute($item);
 
 		// Adjust the title if necessary.
 		$item->title = HTMLHelper::_(
@@ -287,9 +279,9 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		);
 
 		// Add the meta author.
-        $author           = $this->getAuthorName($item);
-        $item->author     = $author;
-        $item->metaauthor = $author;
+		$author           = $this->getAuthorName($item);
+		$item->author     = $author;
+		$item->metaauthor = $author;
 
 		// Add the metadata processing instructions.
 		$item->addInstruction(Indexer::META_CONTEXT, 'author');
@@ -324,14 +316,42 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		$this->indexer->index($item);
 	}
 
-    /**
-    * Gets the author name according to the component settings.
-    *
-    * @param   Result  $item  The comment.
-    *
-    * @return  string
-    */
-    private function getAuthorName(Result $item): string
+	/**
+	 * Gets the comment text without BBCode, markup and content hidden from guests.
+	 *
+	 * @param   string  $text  Raw comment text.
+	 *
+	 * @return  string
+	 *
+	 * @since   5.0.8
+	 */
+	private function getPlainText(string $text): string
+	{
+		$app = $this->getApplication();
+
+		// BBCode classes require an identity, which is not set when indexing from CLI.
+		if (!$app->getIdentity())
+		{
+			$app->loadIdentity();
+		}
+
+		// removeHidden() drops line breaks, which would join words from adjacent lines.
+		$text = (string) preg_replace('#<br\s*/?>#i', ' ', $text);
+
+		// The index is public, but the BBCode filter keeps hidden text if the user running the indexer is logged in.
+		$text = (string) \JCommentsFactory::getBBCode()->removeHidden($text);
+
+		return \JCommentsText::cleanText($text);
+	}
+
+	/**
+	 * Gets the author name according to the component settings.
+	 *
+	 * @param   Result  $item  The comment.
+	 *
+	 * @return  string
+	 */
+	private function getAuthorName(Result $item): string
 	{
 		$display = ComponentHelper::getParams('com_jcomments')->get('display_author');
 
@@ -343,20 +363,21 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		return (string) ($item->name ?: $item->username);
 	}
 
-    /**
-    * Builds the link to a comment.
-    *
-    * @param   Result  $item  The comment.
-    *
-    * @return  string
-    */
+	/**
+	 * Builds the link to a comment.
+	 *
+	 * @param   Result  $item  The comment.
+	 *
+	 * @return  string
+	 */
 	private function getCommentRoute(Result $item): string
 	{
-        $link = $item->object_group === 'com_content' && $item->article_catid
-        	? RouteHelper::getArticleRoute($item->object_id, $item->article_catid, $item->article_language)
-       		: (string) $item->object_link;
+		$link = $item->object_group === 'com_content' && $item->article_catid
+			? RouteHelper::getArticleRoute($item->object_id, $item->article_catid, $item->article_language)
+			: (string) $item->object_link;
 
-        return $link . '#comment-item-' . (int) $item->id;
+		// The '#comment-ID' form lets the component script open the page which contains the comment.
+		return $link . '#comment-' . (int) $item->id;
 	}
 
 	/**
@@ -386,18 +407,18 @@ final class Jcomments extends Adapter implements SubscriberInterface
 			->select($db->quoteName('a.lang', 'language'))
 			->select($db->quoteName('o.access', 'access'))
 			->select($db->quoteName('o.link', 'object_link'))
+			->select($db->quoteName('c.catid', 'article_catid'))
+			->select($db->quoteName('c.language', 'article_language'))
 			->from($db->quoteName('#__jcomments', 'a'))
 			->leftJoin(
 				$db->quoteName('#__jcomments_objects', 'o'),
 				'o.object_id = a.object_id AND o.object_group = a.object_group'
+			)
+			->leftJoin(
+				$db->quoteName('#__content', 'c'),
+				'c.id = a.object_id AND a.object_group = ' . $db->quote('com_content')
 			);
 
 		return $query;
 	}
-
-    // #__jcomments has no access column (it is in #__jcomments_objects).
-    protected function checkItemAccess($row): void {}
-    protected function checkCategoryAccess($row): void {}
-    protected function itemAccessChange($row): void {}
-    protected function categoryAccessChange($row): void {}
 }

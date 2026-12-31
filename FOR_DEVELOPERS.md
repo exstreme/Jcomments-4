@@ -9,6 +9,7 @@
 - [How to delete all comments of the given component](#how-to-delete-all-comments-of-the-given-component)
 - [Extra! For FW Gallery users](#for-fw-gallery-users)
 - [Extra! For VirtueMart users](#for-virtuemart-users)
+- [Layout overrides](#layout-overrides)
 
 ### Introduction
 
@@ -261,6 +262,20 @@ if (file_exists($comments)) {
 ```
 
 Replace `echo $this->loadTemplate('reviews');` by the `//echo $this->loadTemplate('reviews');` to disable builtin VitrueMart reviews system.
+
+### Layout overrides
+
+Since 5.0.8 the files from `components/com_jcomments/layouts/` can be overridden in the site template. Copy a file,
+keeping its name, to `templates/<template>/html/layouts/com_jcomments/`, e.g.
+`templates/cassiopeia/html/layouts/com_jcomments/comment-info.php`. Child templates also use overrides of their parent.
+
+Template files `tpl_*.php` copied to `templates/<template>/html/com_jcomments/<jcomments template>/` before 5.0.8 still
+render the original layouts. To use layout overrides from them, update the calls:
+
+```php
+echo LayoutHelper::render('comment-info', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
+```
+
 ### AJAX responses and Content-Security-Policy
 
 Since 5.0.5 AJAX responses are plain JSON and are processed without `eval`, so JComments works with a

@@ -30,7 +30,7 @@ class jtt_tpl_form extends JoomlaTuneTemplate
 			return;
 		}
 
-		echo LayoutHelper::render('comment-form', $this, JPATH_ROOT . '/components/com_jcomments/layouts/');
+		echo LayoutHelper::render('comment-form', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
 	}
 
 	/**

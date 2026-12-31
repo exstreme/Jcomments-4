@@ -36,6 +36,14 @@ return new class implements ServiceProviderInterface {
 		$container->set(
 			PluginInterface::class,
 			function (Container $container) {
+				$bootstrap = JPATH_ROOT . '/components/com_jcomments/classes/bootstrap.php';
+
+				if (is_file($bootstrap))
+				{
+					require_once $bootstrap;
+					\JCommentsLegacyBootstrap::register();
+				}
+
 				$plugin = new Jcomments(
 					$container->get(DispatcherInterface::class),
 					(array) PluginHelper::getPlugin('finder', 'jcomments')

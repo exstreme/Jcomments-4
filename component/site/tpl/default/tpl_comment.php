@@ -29,7 +29,7 @@ class jtt_tpl_comment extends JoomlaTuneTemplate
 			if ($this->getVar('get_comment_vote', 0) == 1)
 			{
 				// Return comment vote
-				echo LayoutHelper::render('comment-vote-value', $this, JPATH_ROOT . '/components/com_jcomments/layouts/');
+				echo LayoutHelper::render('comment-vote-value', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
 			}
 			elseif ($this->getVar('get_comment_body', 0) == 1)
 			{
@@ -57,7 +57,7 @@ class jtt_tpl_comment extends JoomlaTuneTemplate
 						<?php
 					}
 					?>
-					<?php echo LayoutHelper::render('comment-info', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
+					<?php echo LayoutHelper::render('comment-info', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
 
 					<div class="comment-box">
 						<div class="comment-body text-break" id="comment-body-<?php echo $comment->id; ?>">
@@ -65,8 +65,8 @@ class jtt_tpl_comment extends JoomlaTuneTemplate
 						</div>
 					</div>
 
-					<?php echo LayoutHelper::render('comment-buttons', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
-					<?php echo LayoutHelper::render('comment-admin-panel', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
+					<?php echo LayoutHelper::render('comment-buttons', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
+					<?php echo LayoutHelper::render('comment-admin-panel', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
 				</div>
 				<?php
 			}

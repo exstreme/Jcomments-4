@@ -25,12 +25,12 @@ class jtt_tpl_list extends JoomlaTuneTemplate
 		if (isset($comments))
 		{
 			// Display full comments list with navigation and other stuff
-			echo LayoutHelper::render('comments-header', $this, JPATH_ROOT . '/components/com_jcomments/layouts/');
+			echo LayoutHelper::render('comments-header', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
 
 			if ($this->getVar('comments-nav-top') == 1)
 			{
 				?>
-				<div id="nav-top"><?php echo LayoutHelper::render('pagination', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?></div>
+				<div id="nav-top"><?php echo LayoutHelper::render('pagination', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?></div>
 				<?php
 			}
 			?>
@@ -52,11 +52,11 @@ class jtt_tpl_list extends JoomlaTuneTemplate
 			if ($this->getVar('comments-nav-bottom') == 1)
 			{
 				?>
-				<div id="nav-bottom"><?php echo LayoutHelper::render('pagination', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?></div>
+				<div id="nav-bottom"><?php echo LayoutHelper::render('pagination', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?></div>
 				<?php
 			}
 			?>
-			<?php echo LayoutHelper::render('comments-footer', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
+			<?php echo LayoutHelper::render('comments-footer', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
 			<?php
 		}
 		else

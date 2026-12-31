@@ -89,7 +89,7 @@ $commentBoxIndentStyle = ($displayData->getVar('avatar') == 1) ? ' avatar-indent
 					</a>
 				<?php endif; ?>
 
-				<?php echo LayoutHelper::render('comment-vote-value', $displayData, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
+				<?php echo LayoutHelper::render('comment-vote-value', $displayData, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
 			</div>
 		</dd>
 	<?php endif; ?>
