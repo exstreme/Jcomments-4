@@ -611,17 +611,17 @@ class PlgJcommentsAvatar extends CMSPlugin
 			}
 		}
 
-		$itemId = self::getItemid('index.php?option=com_kunena&view=home');
+        // Fetch Kunena 7.x home menu item (stored as 'view=home&defaultmenu=N')
+        $itemId = '';
 
-		if (empty($itemId))
-		{
-			$itemId = self::getItemid('index.php?option=com_kunena&view=user');
-
-			if (empty($itemId))
-			{
-				$itemId = self::getItemid('index.php?option=com_kunena&view=category&layout=list');
-			}
-		}
+        foreach (Factory::getApplication()->getMenu()->getItems('component', 'com_kunena') as $item)
+        {
+            if (($item->query['view'] ?? '') === 'home')
+            {
+                $itemId = '&Itemid=' . (int) $item->id;
+                break;
+            }
+        }
 
 		// Folders below is hardcoded in Kunena
 		$avatarFolder = JPATH_SITE . '/media/kunena/avatars/';
@@ -635,7 +635,7 @@ class PlgJcommentsAvatar extends CMSPlugin
 			if ($this->params->get('avatar_link') == 1)
 			{
 				$comment->profileLink = $uid
-					? \Kunena\Forum\Libraries\Route\KunenaRoute::_('index.php?option=com_kunena&view=user&userid=' . $uid . '&Itemid=' . $itemId)
+                    ? \Kunena\Forum\Libraries\Route\KunenaRoute::_('index.php?option=com_kunena&view=user&userid=' . $uid . $itemId)
 					: '';
 			}
 
