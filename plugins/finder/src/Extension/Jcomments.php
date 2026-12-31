@@ -384,4 +384,10 @@ final class Jcomments extends Adapter implements SubscriberInterface
 
 		return $query;
 	}
+
+    // #__jcomments has no access column (it is in #__jcomments_objects).
+    protected function checkItemAccess($row): void {}
+    protected function checkCategoryAccess($row): void {}
+    protected function itemAccessChange($row): void {}
+    protected function categoryAccessChange($row): void {}
 }
