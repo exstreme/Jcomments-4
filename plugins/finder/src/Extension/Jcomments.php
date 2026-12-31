@@ -24,7 +24,6 @@ use Joomla\Component\Finder\Administrator\Indexer\Adapter;
 use Joomla\Component\Finder\Administrator\Indexer\Helper;
 use Joomla\Component\Finder\Administrator\Indexer\Indexer;
 use Joomla\Component\Finder\Administrator\Indexer\Result;
-use Joomla\Component\Jcomments\Site\Helper\ContentHelper;
 use Joomla\Component\Jcomments\Site\Library\Jcomments\JcommentsFactory;
 use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\DatabaseQuery;
@@ -312,7 +311,9 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		);
 
 		// Add the meta author.
-		$item->metaauthor = ContentHelper::getCommentAuthorName($item);
+        $author           = $this->getAuthorName($item);
+        $item->author     = $author;
+        $item->metaauthor = $author;
 
 		// Add the metadata processing instructions.
 		$item->addInstruction(Indexer::META_CONTEXT, 'author');
@@ -329,8 +330,6 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		}
 
 		// Add the author taxonomy data.
-		$author = ContentHelper::getCommentAuthorName($item);
-
 		if (in_array('author', $taxonomies) && !empty($author)) {
 			$item->addTaxonomy('Author', $author, $item->state);
 		}
@@ -347,6 +346,25 @@ final class Jcomments extends Adapter implements SubscriberInterface
 
 		// Index the item.
 		$this->indexer->index($item);
+	}
+
+    /**
+    * Gets the author name according to the component settings.
+    *
+    * @param   Result  $item  The comment.
+    *
+    * @return  string
+    */
+    private function getAuthorName(Result $item): string
+	{
+		$display = ComponentHelper::getParams('com_jcomments')->get('display_author');
+
+		if ($item->userid && $display === 'username' && $item->username != '')
+		{
+			return $item->username;
+		}
+
+		return (string) ($item->name ?: $item->username);
 	}
 
 	/**
