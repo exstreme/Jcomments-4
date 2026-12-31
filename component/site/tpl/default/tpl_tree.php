@@ -25,7 +25,7 @@ class jtt_tpl_tree extends JoomlaTuneTemplate
 
 		if (isset($comments))
 		{
-			echo LayoutHelper::render('comments-header', $this, JPATH_ROOT . '/components/com_jcomments/layouts/');
+			echo LayoutHelper::render('comments-header', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
 			?>
 			<div class="container-fluid comments-list" id="comments-list-0">
 			<?php
@@ -91,7 +91,7 @@ class jtt_tpl_tree extends JoomlaTuneTemplate
 			}
 			?>
 			</div>
-			<?php echo LayoutHelper::render('comments-footer', $this, JPATH_ROOT . '/components/com_jcomments/layouts/'); ?>
+			<?php echo LayoutHelper::render('comments-footer', $this, '', array('component' => 'com_jcomments', 'client' => 'site')); ?>
 			<?php
 		}
 		else

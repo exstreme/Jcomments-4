@@ -1,3 +1,10 @@
+###### 5.0.8
+- Fixed #228: script URLs now always carry the installed component version, so browsers and CDNs load new scripts after an update.
+- Fixed #229: component layouts can be overridden in `templates/<template>/html/layouts/com_jcomments/`. Files already present in that folder were ignored before and will now be used. Review them before updating, especially `comment-form.php` copied before 5.0.5 (see FOR_DEVELOPERS.md).
+- Merged #230 (thanks to @lichtmetzger): avatar plugin 4.2.9 links Kunena 7.x avatars to the profile of the comment author instead of your own profile.
+- Merged #231 (thanks to @lichtmetzger): fixed Smart Search indexing of comments on Joomla 6, author names and comment links. See #199.
+- Smart Search, in addition to #231: article links are built from the current article data, links open the page which contains the comment, BBCode is removed from results and text inside `[hide]` is not indexed. Clear and rebuild the Smart Search index after updating.
+
 ###### 5.0.7
 - Fixed unsafe URL schemes in BBCode comment links.
 - Restricted guest comment editing and deletion to the session that posted the comment, subject to Joomla permissions.

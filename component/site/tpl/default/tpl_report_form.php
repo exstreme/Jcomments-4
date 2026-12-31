@@ -17,6 +17,6 @@ class jtt_tpl_report_form extends JoomlaTuneTemplate
 {
 	public function render()
 	{
-		echo LayoutHelper::render('comment-report-form', $this, JPATH_ROOT . '/components/com_jcomments/layouts/');
+		echo LayoutHelper::render('comment-report-form', $this, '', array('component' => 'com_jcomments', 'client' => 'site'));
 	}
 }
