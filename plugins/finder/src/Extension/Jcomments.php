@@ -17,20 +17,17 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Finder as FinderEvent;
 use Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Installer\Installer;
-use Joomla\CMS\Router\Route;
 use Joomla\Component\Content\Site\Helper\RouteHelper;
 use Joomla\Component\Finder\Administrator\Indexer\Adapter;
 use Joomla\Component\Finder\Administrator\Indexer\Helper;
 use Joomla\Component\Finder\Administrator\Indexer\Indexer;
 use Joomla\Component\Finder\Administrator\Indexer\Result;
+use Joomla\Component\Jcomments\Site\Controller\CommentsController;
 use Joomla\Component\Jcomments\Site\Library\Jcomments\JcommentsFactory;
 use Joomla\Database\DatabaseAwareTrait;
 use Joomla\Database\DatabaseQuery;
 use Joomla\Event\SubscriberInterface;
-use Joomla\Filesystem\Path;
 use Joomla\Registry\Registry;
-use Joomla\String\StringHelper;
 use Joomla\Utilities\ArrayHelper;
 
 /**
@@ -147,10 +144,6 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		if ($context === 'com_jcomments.comment')
 		{
 			$id = $table->id;
-		}
-		elseif ($context === 'com_finder.index')
-		{
-			$id = $table->link_id;
 		}
 		else
 		{
@@ -283,25 +276,8 @@ final class Jcomments extends Adapter implements SubscriberInterface
 			$item->summary = $bbcode->filterCustom($item->summary, true);
 		}
 
-		$componentXML = Installer::parseXMLInstallFile(
-			Path::clean(JPATH_ROOT . '/administrator/components/com_jcomments/jcomments.xml')
-		);
-
-		// Create a URL as identifier to recognise items again.
-		if (!version_compare($componentXML['version'], '4.1.0', 'ge'))
-		{
-			// Old link variant for
-			$item->url = $item->object_link . '#comment-' . $item->id;
-		}
-		else
-		{
-			$item->url = 'index.php?option=com_jcomments&task=comments.goto&object_id=' . $item->object_id
-				. '&object_group=' . $item->object_group . '&comment_id=' . $item->id
-				. '&lang=' . StringHelper::substr($item->language, 0, 2) . '#comment-item-' . $item->id;
-		}
-
-		// Build the necessary route and path information.
-		$item->route = Route::link('Site', $item->url);
+        $item->url   = $this->getUrl($item->id, $this->extension, $this->layout);
+        $item->route = $this->getCommentRoute($item);
 
 		// Adjust the title if necessary.
 		$item->title = HTMLHelper::_(
@@ -365,6 +341,22 @@ final class Jcomments extends Adapter implements SubscriberInterface
 		}
 
 		return (string) ($item->name ?: $item->username);
+	}
+
+    /**
+    * Builds the link to a comment.
+    *
+    * @param   Result  $item  The comment.
+    *
+    * @return  string
+    */
+	private function getCommentRoute(Result $item): string
+	{
+        $link = $item->object_group === 'com_content' && $item->article_catid
+        	? RouteHelper::getArticleRoute($item->object_id, $item->article_catid, $item->article_language)
+       		: (string) $item->object_link;
+
+        return $link . '#comment-item-' . (int) $item->id;
 	}
 
 	/**
