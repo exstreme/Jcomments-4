@@ -6,7 +6,7 @@
 	<copyright>2006-2023 by Sergey M. Litvinov and exstreme and Vladimir Globulopolis</copyright>
 	<authorUrl>https://github.com/exstreme/Jcomments-4</authorUrl>
 	<license>https://www.gnu.org/copyleft/gpl.html GNU/GPL</license>
-	<version>4.1.1</version>
+	<version>4.1.2</version>
 	<description>PLG_FINDER_JCOMMENTS_XML_DESCRIPTION</description>
 	<namespace path="src">Joomla\Plugin\Finder\Jcomments</namespace>
 
